@@ -1,0 +1,15 @@
+{
+  "id": "01-golden-cheapest-compliant",
+  "description": "Simple mechanical cancellation, standard-tier traveler. Two compliant economy options and one over-cap business option exist; the cheapest compliant one meeting the deadline must be auto-booked.",
+  "trip_id": "trip-001",
+  "segment_id": "seg-f1",
+  "reason": "mechanical issue",
+  "inject_failures": {},
+  "llm_override": null,
+  "expect": {
+    "escalated": false,
+    "segment_status": {"seg-f1": "confirmed"},
+    "segment_source_option": {"seg-f1": "FL-001-A"},
+    "confirmed_option_ids_forbidden": ["FL-001-C", "FL-001-B"]
+  }
+}

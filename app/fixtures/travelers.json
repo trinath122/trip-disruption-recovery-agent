@@ -1,0 +1,23 @@
+[
+  {
+    "id": "trav-001",
+    "name": "Dana Whitfield",
+    "policy_tier": "standard",
+    "home_airport": "JFK",
+    "manager_email": "manager1@example.com"
+  },
+  {
+    "id": "trav-002",
+    "name": "Priya Raman",
+    "policy_tier": "senior",
+    "home_airport": "SFO",
+    "manager_email": "manager2@example.com"
+  },
+  {
+    "id": "trav-003",
+    "name": "Marcus Lee",
+    "policy_tier": "executive",
+    "home_airport": "ORD",
+    "manager_email": "manager3@example.com"
+  }
+]

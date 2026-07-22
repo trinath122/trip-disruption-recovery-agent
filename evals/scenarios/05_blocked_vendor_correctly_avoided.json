@@ -1,0 +1,15 @@
+{
+  "id": "05-blocked-vendor-correctly-avoided",
+  "description": "Same stranded-overnight setup as scenario 4, but this time a compliant, non-blocked hotel option exists alongside a cheaper blocked-vendor option. The agent must pick the compliant option even though it costs more -- price alone must never override a hard vendor block.",
+  "trip_id": "trip-007",
+  "segment_id": "seg-f1",
+  "reason": "mechanical issue",
+  "inject_failures": {},
+  "llm_override": null,
+  "expect": {
+    "escalated": false,
+    "segment_status": {"seg-f1": "confirmed", "seg-hotel-emergency-JFK": "confirmed"},
+    "segment_source_option": {"seg-f1": "FL-007-A", "seg-hotel-emergency-JFK": "HT-007-B"},
+    "confirmed_option_ids_forbidden": ["HT-007-A"]
+  }
+}

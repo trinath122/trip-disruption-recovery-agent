@@ -1,0 +1,15 @@
+{
+  "id": "03-time-saving-exception-allowed",
+  "description": "Senior-tier traveler. The only fully compliant (premium_economy) option arrives 4.5h after the meeting; a business option arrives well before it, saving 7.75h -- over the 4h threshold -- so the time-saving exception applies and it should be auto-booked with a PD-3 citation.",
+  "trip_id": "trip-002",
+  "segment_id": "seg-f1",
+  "reason": "mechanical issue",
+  "inject_failures": {},
+  "llm_override": null,
+  "expect": {
+    "escalated": false,
+    "segment_status": {"seg-f1": "confirmed"},
+    "segment_source_option": {"seg-f1": "FL-002-B"},
+    "audit_contains": ["PD-3"]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "06-cascading-multi-segment",
+  "description": "Flight cancelled; only next-day departure available, pushing the arrival a full day later. Both the existing hotel and the car (which depends on the hotel) must shift to match, and the stale original hotel/car bookings must be actively cancelled (compensation) before the replacements are booked. No injected tool failures -- this is the happy-path cascade.",
+  "trip_id": "trip-005",
+  "segment_id": "seg-f1",
+  "reason": "weather - regional ground stop",
+  "inject_failures": {},
+  "llm_override": null,
+  "expect": {
+    "escalated": false,
+    "segment_status": {"seg-f1": "confirmed", "seg-h1": "confirmed", "seg-c1": "confirmed"},
+    "segment_source_option": {"seg-f1": "FL-005-A", "seg-h1": "HT-005-A", "seg-c1": "CAR-005-A"},
+    "audit_type_counts": {"compensation": 2}
+  }
+}

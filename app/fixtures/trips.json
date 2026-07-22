@@ -1,0 +1,134 @@
+{
+  "trip-001": {
+    "trip_id": "trip-001",
+    "traveler_id": "trav-001",
+    "purpose": "Client renewal meeting",
+    "meeting_time": "2026-08-11T14:00:00",
+    "meeting_city": "AUS",
+    "segments": [
+      {
+        "id": "seg-f1", "type": "flight", "status": "confirmed", "vendor": "United", "cost": 310,
+        "origin": "JFK", "destination": "AUS",
+        "depart_time": "2026-08-11T06:00:00", "arrive_time": "2026-08-11T09:10:00",
+        "fare_class": "economy", "flight_number": "UA1421"
+      },
+      {
+        "id": "seg-h1", "type": "hotel", "status": "confirmed", "vendor": "Marriott", "cost": 420,
+        "confirmation_id": "CONF-ORIGH001",
+        "city": "AUS", "check_in": "2026-08-11T15:00:00", "check_out": "2026-08-13T11:00:00",
+        "room_type": "standard", "nightly_rate": 210
+      },
+      {
+        "id": "seg-c1", "type": "car", "status": "confirmed", "vendor": "Hertz", "cost": 90,
+        "confirmation_id": "CONF-ORIGC001",
+        "city": "AUS", "pickup_time": "2026-08-11T10:00:00", "dropoff_time": "2026-08-13T10:00:00",
+        "car_class": "economy", "depends_on": "seg-h1"
+      }
+    ]
+  },
+  "trip-002": {
+    "trip_id": "trip-002",
+    "traveler_id": "trav-002",
+    "purpose": "Regional sales offsite",
+    "meeting_time": "2026-09-02T13:00:00",
+    "meeting_city": "DEN",
+    "segments": [
+      {
+        "id": "seg-f1", "type": "flight", "status": "confirmed", "vendor": "Delta", "cost": 520,
+        "origin": "SFO", "destination": "DEN",
+        "depart_time": "2026-09-02T06:00:00", "arrive_time": "2026-09-02T09:30:00",
+        "fare_class": "premium_economy", "flight_number": "DL887"
+      },
+      {
+        "id": "seg-h1", "type": "hotel", "status": "confirmed", "vendor": "Hyatt", "cost": 300,
+        "confirmation_id": "CONF-ORIGH002",
+        "city": "DEN", "check_in": "2026-09-02T15:00:00", "check_out": "2026-09-03T11:00:00",
+        "room_type": "standard", "nightly_rate": 300
+      },
+      {
+        "id": "seg-c1", "type": "car", "status": "confirmed", "vendor": "Enterprise", "cost": 60,
+        "confirmation_id": "CONF-ORIGC002",
+        "city": "DEN", "pickup_time": "2026-09-02T11:00:00", "dropoff_time": "2026-09-03T11:00:00",
+        "car_class": "standard", "depends_on": "seg-h1"
+      }
+    ]
+  },
+  "trip-003": {
+    "trip_id": "trip-003",
+    "traveler_id": "trav-001",
+    "purpose": "Product launch review",
+    "meeting_time": "2026-08-18T09:30:00",
+    "meeting_city": "BOS",
+    "segments": [
+      {
+        "id": "seg-f1", "type": "flight", "status": "confirmed", "vendor": "JetBlue", "cost": 180,
+        "origin": "JFK", "destination": "BOS",
+        "depart_time": "2026-08-18T06:30:00", "arrive_time": "2026-08-18T07:45:00",
+        "fare_class": "economy", "flight_number": "B61102"
+      },
+      {
+        "id": "seg-h1", "type": "hotel", "status": "confirmed", "vendor": "Sheraton", "cost": 200,
+        "confirmation_id": "CONF-ORIGH003",
+        "city": "BOS", "check_in": "2026-08-18T15:00:00", "check_out": "2026-08-19T11:00:00",
+        "room_type": "standard", "nightly_rate": 200
+      }
+    ]
+  },
+  "trip-004": {
+    "trip_id": "trip-004",
+    "traveler_id": "trav-001",
+    "purpose": "Vendor contract negotiation",
+    "meeting_time": "2026-08-26T10:00:00",
+    "meeting_city": "MIA",
+    "segments": [
+      {
+        "id": "seg-f1", "type": "flight", "status": "confirmed", "vendor": "American", "cost": 260,
+        "origin": "JFK", "destination": "MIA",
+        "depart_time": "2026-08-25T21:00:00", "arrive_time": "2026-08-25T23:59:00",
+        "fare_class": "economy", "flight_number": "AA905"
+      }
+    ]
+  },
+  "trip-005": {
+    "trip_id": "trip-005",
+    "traveler_id": "trav-001",
+    "purpose": "Engineering all-hands",
+    "meeting_time": "2026-09-10T11:00:00",
+    "meeting_city": "SEA",
+    "segments": [
+      {
+        "id": "seg-f1", "type": "flight", "status": "confirmed", "vendor": "Alaska", "cost": 320,
+        "origin": "JFK", "destination": "SEA",
+        "depart_time": "2026-09-09T18:00:00", "arrive_time": "2026-09-09T21:00:00",
+        "fare_class": "economy", "flight_number": "AS410"
+      },
+      {
+        "id": "seg-h1", "type": "hotel", "status": "confirmed", "vendor": "Kimpton", "cost": 440,
+        "confirmation_id": "CONF-ORIGH005",
+        "city": "SEA", "check_in": "2026-09-09T15:00:00", "check_out": "2026-09-11T11:00:00",
+        "room_type": "standard", "nightly_rate": 220
+      },
+      {
+        "id": "seg-c1", "type": "car", "status": "confirmed", "vendor": "Hertz", "cost": 100,
+        "confirmation_id": "CONF-ORIGC005",
+        "city": "SEA", "pickup_time": "2026-09-09T22:00:00", "dropoff_time": "2026-09-11T22:00:00",
+        "car_class": "economy", "depends_on": "seg-h1"
+      }
+    ]
+  },
+  "trip-007": {
+    "trip_id": "trip-007",
+    "traveler_id": "trav-001",
+    "purpose": "Partner integration workshop",
+    "meeting_time": "2026-09-20T09:00:00",
+    "meeting_city": "PHX",
+    "segments": [
+      {
+        "id": "seg-f1", "type": "flight", "status": "confirmed", "vendor": "Southwest", "cost": 290,
+        "origin": "JFK", "destination": "PHX",
+        "depart_time": "2026-09-19T20:00:00", "arrive_time": "2026-09-19T22:30:00",
+        "fare_class": "economy", "flight_number": "WN2210"
+      }
+    ]
+  }
+}

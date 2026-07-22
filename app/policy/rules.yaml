@@ -1,0 +1,74 @@
+# Structured, machine-checkable travel policy. This file is the single source of
+# truth for pass/fail decisions -- the LLM never decides compliance, it only
+# proposes within candidates this engine has already screened.
+tiers:
+  standard:
+    max_fare_class: economy
+    hotel_nightly_cap: 250
+    car_class_cap: economy
+    auto_approve_cost_cap: 800
+  senior:
+    max_fare_class: premium_economy
+    hotel_nightly_cap: 350
+    car_class_cap: standard
+    auto_approve_cost_cap: 1500
+  executive:
+    max_fare_class: business
+    hotel_nightly_cap: 600
+    car_class_cap: premium
+    auto_approve_cost_cap: 4000
+
+fare_class_rank: [economy, premium_economy, business, first]
+car_class_rank: [economy, standard, premium, luxury]
+
+vendors:
+  blocked_hotels: [UnratedInn]
+  blocked_car: []
+
+# A fare above the traveler's tier cap may still be auto-approved if it saves
+# more than this many hours versus the best fully-compliant candidate. See
+# docs/travel_policy.md (PD-3) for the human-readable version of this rule --
+# the LLM must cite that chunk when it invokes the exception, but the hour
+# threshold itself is enforced here in code, not by the LLM's judgment.
+time_saving_exception_hours: 4
+
+rules:
+  - id: R-VENDOR-01
+    title: "Blocked vendors"
+    description: >
+      Blocked vendors may never be booked regardless of price, tier, or any
+      other exception. They are excluded before a candidate is ever shown to
+      the proposing step.
+  - id: R-FARE-01
+    title: "Fare class cap"
+    description: >
+      Fare class must not exceed the traveler tier's max fare class, unless
+      the higher fare saves more than the time-saving-exception threshold of
+      total travel time versus the best compliant candidate, in which case it
+      is still auto-approved (subject to the cost cap) but must cite the
+      time-saving exception policy and note the manager-notification
+      requirement.
+  - id: R-HOTEL-01
+    title: "Hotel nightly cap"
+    description: >
+      Hotel nightly rate must not exceed the traveler tier's nightly cap. A
+      non-blocked-vendor option above the cap may still be proposed, but
+      requires manual approval rather than auto-booking.
+  - id: R-CAR-01
+    title: "Car class cap"
+    description: >
+      Ground transport class must not exceed the traveler tier's car class
+      cap.
+  - id: R-SCHEDULE-01
+    title: "Arrival must serve the trip's purpose"
+    description: >
+      A replacement flight that arrives after the traveler's known meeting
+      time cannot be auto-booked even if its fare class and cost are within
+      policy -- it fails to serve the reason for the trip and must be
+      escalated for a human to weigh against the alternatives.
+  - id: R-COST-01
+    title: "Auto-approval cost cap"
+    description: >
+      Any single segment above the traveler tier's auto-approve cost cap
+      requires manual approval rather than auto-booking, even if it is
+      otherwise policy-compliant.

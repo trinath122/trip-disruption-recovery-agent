@@ -1,0 +1,14 @@
+{
+  "id": "09-cascading-failure-compensation",
+  "description": "Same cascade as scenario 6, but the hotel booking tool fails permanently and there is only one hotel candidate in this market -- no fallback is possible. The stale original hotel AND car bookings must still be actively cancelled (compensation), the hotel must be flagged for manual follow-up, and the car -- which depends on the hotel -- must be flagged too rather than booked against an unresolved pickup location. The flight itself must still succeed independently.",
+  "trip_id": "trip-005",
+  "segment_id": "seg-f1",
+  "reason": "weather - regional ground stop",
+  "inject_failures": {"book_hotel:HT-005-A": "permanent"},
+  "llm_override": null,
+  "expect": {
+    "escalated": true,
+    "segment_status": {"seg-f1": "confirmed", "seg-h1": "needs_manual_follow_up", "seg-c1": "needs_manual_follow_up"},
+    "audit_type_counts": {"compensation": 2, "skip": 1}
+  }
+}

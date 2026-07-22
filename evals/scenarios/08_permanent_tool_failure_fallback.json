@@ -1,0 +1,15 @@
+{
+  "id": "08-permanent-tool-failure-fallback",
+  "description": "The primary (cheapest) replacement flight's booking call fails permanently -- not retryable. The agent must fall back to the next-ranked pre-approved candidate rather than retrying forever or giving up, and the trip still ends up fully confirmed.",
+  "trip_id": "trip-005",
+  "segment_id": "seg-f1",
+  "reason": "weather - regional ground stop",
+  "inject_failures": {"book_flight:FL-005-A": "permanent"},
+  "llm_override": null,
+  "expect": {
+    "escalated": false,
+    "segment_status": {"seg-f1": "confirmed"},
+    "segment_source_option": {"seg-f1": "FL-005-C"},
+    "audit_type_counts": {"fallback": 1}
+  }
+}

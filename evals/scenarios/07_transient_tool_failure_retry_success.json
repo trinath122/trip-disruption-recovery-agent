@@ -1,0 +1,14 @@
+{
+  "id": "07-transient-tool-failure-retry-success",
+  "description": "Same cascade as scenario 6, but the hotel booking tool fails transiently twice before succeeding on the third attempt. The agent must retry with backoff and still land on a fully confirmed itinerary rather than giving up early.",
+  "trip_id": "trip-005",
+  "segment_id": "seg-f1",
+  "reason": "weather - regional ground stop",
+  "inject_failures": {"book_hotel": "transient:2"},
+  "llm_override": null,
+  "expect": {
+    "escalated": false,
+    "segment_status": {"seg-f1": "confirmed", "seg-h1": "confirmed", "seg-c1": "confirmed"},
+    "audit_type_counts": {"retry": 2}
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "04-hotel-budget-cap-escalate",
+  "description": "Late-night flight cancelled; the next available flight is the next morning, stranding the traveler in the origin city overnight. The only non-blocked emergency hotel option is over the standard-tier nightly cap, so it must be proposed for manual approval, not auto-booked -- while the flight itself (independently compliant) still gets confirmed.",
+  "trip_id": "trip-004",
+  "segment_id": "seg-f1",
+  "reason": "crew scheduling issue",
+  "inject_failures": {},
+  "llm_override": null,
+  "expect": {
+    "escalated": true,
+    "segment_status": {"seg-f1": "confirmed", "seg-hotel-emergency-JFK": "pending_approval"},
+    "segment_source_option": {"seg-f1": "FL-004-A"},
+    "confirmed_option_ids_forbidden": ["HT-004-A", "HT-004-B"]
+  }
+}

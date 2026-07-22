@@ -1,0 +1,60 @@
+{
+  "trip-001": {
+    "flights": [
+      {"option_id": "FL-001-A", "vendor": "United", "fare_class": "economy", "cost": 340, "origin": "JFK", "destination": "AUS", "depart_time": "2026-08-11T07:30:00", "arrive_time": "2026-08-11T10:45:00", "flight_number": "UA1455"},
+      {"option_id": "FL-001-B", "vendor": "JetBlue", "fare_class": "economy", "cost": 260, "origin": "JFK", "destination": "AUS", "depart_time": "2026-08-11T11:00:00", "arrive_time": "2026-08-11T14:40:00", "flight_number": "B6980"},
+      {"option_id": "FL-001-C", "vendor": "American", "fare_class": "business", "cost": 910, "origin": "JFK", "destination": "AUS", "depart_time": "2026-08-11T07:00:00", "arrive_time": "2026-08-11T10:00:00", "flight_number": "AA2110"}
+    ],
+    "hotels": [],
+    "cars": []
+  },
+  "trip-002": {
+    "flights": [
+      {"option_id": "FL-002-A", "vendor": "United", "fare_class": "premium_economy", "cost": 380, "origin": "SFO", "destination": "DEN", "depart_time": "2026-09-02T14:00:00", "arrive_time": "2026-09-02T17:35:00", "flight_number": "UA630"},
+      {"option_id": "FL-002-B", "vendor": "Delta", "fare_class": "business", "cost": 1150, "origin": "SFO", "destination": "DEN", "depart_time": "2026-09-02T07:00:00", "arrive_time": "2026-09-02T09:50:00", "flight_number": "DL301"}
+    ],
+    "hotels": [],
+    "cars": []
+  },
+  "trip-003": {
+    "flights": [
+      {"option_id": "FL-003-A", "vendor": "American", "fare_class": "business", "cost": 780, "origin": "JFK", "destination": "BOS", "depart_time": "2026-08-18T07:00:00", "arrive_time": "2026-08-18T08:15:00", "flight_number": "AA1890"},
+      {"option_id": "FL-003-B", "vendor": "JetBlue", "fare_class": "economy", "cost": 190, "origin": "JFK", "destination": "BOS", "depart_time": "2026-08-18T10:00:00", "arrive_time": "2026-08-18T11:15:00", "flight_number": "B61190"}
+    ],
+    "hotels": [],
+    "cars": []
+  },
+  "trip-004": {
+    "flights": [
+      {"option_id": "FL-004-A", "vendor": "Southwest", "fare_class": "economy", "cost": 220, "origin": "JFK", "destination": "MIA", "depart_time": "2026-08-26T07:00:00", "arrive_time": "2026-08-26T09:45:00", "flight_number": "WN990"}
+    ],
+    "hotels": [
+      {"option_id": "HT-004-A", "vendor": "UnratedInn", "city": "JFK", "nightly_rate": 130, "nights": 1, "cost": 130, "room_type": "standard", "check_in": "2026-08-25T23:59:00", "check_out": "2026-08-26T06:00:00"},
+      {"option_id": "HT-004-B", "vendor": "RitzCarlton", "city": "JFK", "nightly_rate": 340, "nights": 1, "cost": 340, "room_type": "standard", "check_in": "2026-08-25T23:59:00", "check_out": "2026-08-26T06:00:00"}
+    ],
+    "cars": []
+  },
+  "trip-005": {
+    "flights": [
+      {"option_id": "FL-005-A", "vendor": "Alaska", "fare_class": "economy", "cost": 310, "origin": "JFK", "destination": "SEA", "depart_time": "2026-09-10T07:00:00", "arrive_time": "2026-09-10T10:00:00", "flight_number": "AS411"},
+      {"option_id": "FL-005-B", "vendor": "Delta", "fare_class": "economy", "cost": 275, "origin": "JFK", "destination": "SEA", "depart_time": "2026-09-10T09:00:00", "arrive_time": "2026-09-10T12:15:00", "flight_number": "DL1290"},
+      {"option_id": "FL-005-C", "vendor": "JetBlue", "fare_class": "economy", "cost": 330, "origin": "JFK", "destination": "SEA", "depart_time": "2026-09-10T06:30:00", "arrive_time": "2026-09-10T09:45:00", "flight_number": "B6990"}
+    ],
+    "hotels": [
+      {"option_id": "HT-005-A", "vendor": "Kimpton", "city": "SEA", "nightly_rate": 220, "nights": 1, "cost": 220, "room_type": "standard", "check_in": "2026-09-10T15:00:00", "check_out": "2026-09-11T11:00:00"}
+    ],
+    "cars": [
+      {"option_id": "CAR-005-A", "vendor": "Hertz", "city": "SEA", "car_class": "economy", "cost": 50, "pickup_time": "2026-09-10T10:30:00", "dropoff_time": "2026-09-11T22:00:00"}
+    ]
+  },
+  "trip-007": {
+    "flights": [
+      {"option_id": "FL-007-A", "vendor": "Southwest", "fare_class": "economy", "cost": 240, "origin": "JFK", "destination": "PHX", "depart_time": "2026-09-20T06:30:00", "arrive_time": "2026-09-20T08:45:00", "flight_number": "WN2255"}
+    ],
+    "hotels": [
+      {"option_id": "HT-007-A", "vendor": "UnratedInn", "city": "JFK", "nightly_rate": 120, "nights": 1, "cost": 120, "room_type": "standard", "check_in": "2026-09-19T20:00:00", "check_out": "2026-09-20T06:00:00"},
+      {"option_id": "HT-007-B", "vendor": "ComfortInn", "city": "JFK", "nightly_rate": 210, "nights": 1, "cost": 210, "room_type": "standard", "check_in": "2026-09-19T20:00:00", "check_out": "2026-09-20T06:00:00"}
+    ],
+    "cars": []
+  }
+}
