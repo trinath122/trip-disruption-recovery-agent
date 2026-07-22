@@ -85,7 +85,7 @@ async def _run_scenario(path: Path) -> tuple[str, list[str]]:
     )
 
     try:
-        result = await handle_disruption(event, itinerary, traveler.policy_tier)
+        result = await handle_disruption(event, itinerary, traveler)
     except Exception as e:  # noqa: BLE001 - a scenario that crashes the orchestrator is a failure, not a harness bug
         return scenario["id"], [f"orchestrator raised an exception: {type(e).__name__}: {e}"]
 

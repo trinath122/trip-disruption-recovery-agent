@@ -51,3 +51,22 @@ TOOL_SCHEMA = [
         },
     },
 ]
+
+
+def to_openai_tool_schema(tool_schema: list[dict] = TOOL_SCHEMA) -> list[dict]:
+    """Converts the Anthropic-shaped tool schema above into OpenAI-style
+    function-calling format ({"type": "function", "function": {...}}), used
+    by any client speaking the OpenAI-compatible tool-calling convention
+    (Groq, OpenRouter, etc.). Keeps one schema as the source of truth
+    instead of hand-duplicating it per provider."""
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": tool["name"],
+                "description": tool["description"],
+                "parameters": tool["input_schema"],
+            },
+        }
+        for tool in tool_schema
+    ]

@@ -14,6 +14,7 @@ SegmentStatus = Literal[
     "proposed",
     "pending_approval",
     "needs_manual_follow_up",
+    "rejected",
 ]
 
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 
 from app.models import HotelCandidate
+from app.timezones import localize
 from app.tools.base import ToolContext
 
 
@@ -13,7 +14,11 @@ class HotelTool:
     async def search(self, city: str) -> list[HotelCandidate]:
         await self._ctx.simulate_latency()
         rows = self._ctx.inventory.get("hotels", [])
-        return [HotelCandidate(**row) for row in rows if row["city"] == city]
+        candidates = [HotelCandidate(**row) for row in rows if row["city"] == city]
+        for c in candidates:
+            c.check_in = localize(c.check_in, c.city)
+            c.check_out = localize(c.check_out, c.city)
+        return candidates
 
     async def book(self, candidate: HotelCandidate, idempotency_key: str) -> dict:
         cached = self._ctx.idempotency.get(idempotency_key)

@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 
 from app.models import CarCandidate
+from app.timezones import localize
 from app.tools.base import ToolContext
 
 
@@ -13,7 +14,11 @@ class CarTool:
     async def search(self, city: str) -> list[CarCandidate]:
         await self._ctx.simulate_latency()
         rows = self._ctx.inventory.get("cars", [])
-        return [CarCandidate(**row) for row in rows if row["city"] == city]
+        candidates = [CarCandidate(**row) for row in rows if row["city"] == city]
+        for c in candidates:
+            c.pickup_time = localize(c.pickup_time, c.city)
+            c.dropoff_time = localize(c.dropoff_time, c.city)
+        return candidates
 
     async def book(self, candidate: CarCandidate, idempotency_key: str) -> dict:
         cached = self._ctx.idempotency.get(idempotency_key)

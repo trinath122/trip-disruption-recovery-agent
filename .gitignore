@@ -4,3 +4,4 @@ __pycache__/
 .env
 evals/report.md
 .pytest_cache/
+data/

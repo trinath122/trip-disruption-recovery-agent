@@ -82,7 +82,7 @@ async def run(selector: str) -> None:
     if event.llm_override:
         print(f"  LLM override (for this demo): {event.llm_override}")
 
-    result = await handle_disruption(event, itinerary, traveler.policy_tier)
+    result = await handle_disruption(event, itinerary, traveler)
     store.save_itinerary(result.itinerary)
     store.save_audit(scenario["trip_id"], result.audit)
 

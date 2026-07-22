@@ -14,10 +14,14 @@ class AuditLogger:
     pass/fail, retries and the final decision are all structured events, not
     free-text log lines, so the eval harness can assert on them directly."""
 
-    def __init__(self, trip_id: str):
+    def __init__(self, trip_id: str, continue_from: Optional[list[AuditEvent]] = None):
+        """`continue_from` lets a later, separate action (e.g. a human
+        approval decision made well after the original disruption was
+        handled) append to the same trip's audit trail instead of starting
+        a new one, so the full story stays in one place."""
         self.trip_id = trip_id
-        self._seq = 0
-        self.events: list[AuditEvent] = []
+        self.events: list[AuditEvent] = list(continue_from) if continue_from else []
+        self._seq = max((e.seq for e in self.events), default=0)
 
     def log(
         self,

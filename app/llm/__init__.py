@@ -13,6 +13,10 @@ def get_default_client() -> LLMClient:
         from app.llm.anthropic_client import AnthropicLLMClient
 
         _default_client = AnthropicLLMClient()
+    elif settings.llm_backend == "groq":
+        from app.llm.groq_client import GroqLLMClient
+
+        _default_client = GroqLLMClient()
     else:
         _default_client = MockLLMClient()
     return _default_client

@@ -4,6 +4,7 @@ import uuid
 from typing import Optional
 
 from app.models import FlightCandidate
+from app.timezones import localize
 from app.tools.base import ToolContext
 
 
@@ -14,11 +15,15 @@ class FlightTool:
     async def search(self, origin: str, destination: str) -> list[FlightCandidate]:
         await self._ctx.simulate_latency()
         rows = self._ctx.inventory.get("flights", [])
-        return [
+        candidates = [
             FlightCandidate(**row)
             for row in rows
             if row["origin"] == origin and row["destination"] == destination
         ]
+        for c in candidates:
+            c.depart_time = localize(c.depart_time, c.origin)
+            c.arrive_time = localize(c.arrive_time, c.destination)
+        return candidates
 
     async def book(self, candidate: FlightCandidate, idempotency_key: str) -> dict:
         cached = self._ctx.idempotency.get(idempotency_key)

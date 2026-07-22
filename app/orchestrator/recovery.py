@@ -8,6 +8,7 @@ what was tried and why, not just what the final state ended up being.
 from __future__ import annotations
 
 import asyncio
+import time
 from typing import Any, Awaitable, Callable, Optional, TypeVar
 
 from app.orchestrator.audit import AuditLogger
@@ -38,10 +39,13 @@ async def book_with_recovery(
         attempt = 0
         while True:
             try:
+                start = time.perf_counter()
                 result = await book_fn(candidate)
+                latency_ms = (time.perf_counter() - start) * 1000.0
                 audit.log(
                     phase, "tool_call", f"Booked {label}.",
                     data={"option_id": label, "attempt": attempt + 1, "result": result},
+                    latency_ms=latency_ms,
                 )
                 return candidate, result
             except TransientToolError as e:

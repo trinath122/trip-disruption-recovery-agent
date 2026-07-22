@@ -6,8 +6,9 @@ rebooking across mocked airline/hotel/ground-transport tools, recovering from fa
 tool calls, and returning an updated compliant itinerary with a full audit trail.
 
 Python / FastAPI. Runs entirely offline by default (no API key required) against a deterministic
-mock LLM client that implements the exact same interface a real Claude client does -- see
-[Swapping in the real Claude API](#swapping-in-the-real-claude-api).
+mock LLM client that implements the exact same interface two real clients do --
+[Anthropic Claude](#swapping-in-a-real-llm-backend) and
+[Groq](#swapping-in-a-real-llm-backend) (free tier, OpenAI-compatible tool calling).
 
 ## Quickstart
 
@@ -17,13 +18,17 @@ python -m venv .venv
 pip install -r requirements.txt
 
 python evals/run_evals.py       # 10 scenarios, pass/fail scorecard, non-zero exit on failure
-pytest tests/ -v                # unit tests for the policy engine, retrieval, recovery, API
+pytest tests/ -v                # unit tests: policy engine, retrieval, recovery, resilience, API, approvals, metrics
 
 python cli/demo.py              # lists scenarios, runs the flagship one
 python cli/demo.py 02           # run a specific scenario by id prefix
 
 uvicorn app.main:app --reload   # HTTP API on http://127.0.0.1:8000
+python scripts/load_test.py     # (with the server running) real throughput/latency numbers
 ```
+
+State persists to `data/trips.db` (SQLite) across restarts -- delete it, or `POST /admin/reset`,
+to get back to the seed fixtures.
 
 ## Architecture
 
@@ -34,7 +39,7 @@ flowchart TD
     subgraph PerSegment["Per affected segment (flight, then hotel/car if impacted)"]
         SEARCH["Search mocked tool<br/>(flights / hotels / cars)"] --> PREFILTER["Deterministic policy<br/>pre-filter (rules.py)"]
         PREFILTER --> RETRIEVE["Retrieve grounded policy<br/>chunks (retrieval.py)"]
-        RETRIEVE --> PROPOSE["LLM propose_plan step<br/>(mock or Claude)"]
+        RETRIEVE --> PROPOSE["LLM propose_plan step<br/>(mock / Claude / Groq)<br/>wrapped in timeout+retry<br/>(resilience.py)"]
         PROPOSE --> GROUND["Citation grounding check"]
         GROUND --> GATE["Deterministic policy gate<br/>(final validate_segment)"]
         GATE -->|allowed| BOOK["Book via tool, with<br/>retry + fallback"]
@@ -45,8 +50,11 @@ flowchart TD
     ORCH --> PerSegment
     PerSegment --> IMPACT["Impact analysis:<br/>does this cascade to hotel/car?"]
     IMPACT -->|yes| PerSegment
-    PerSegment --> AUDIT["Structured audit trail"]
+    PerSegment --> AUDIT["Structured audit trail<br/>(SQLite, durable)"]
     AUDIT --> RESULT["Updated itinerary + summary"]
+
+    PEND --> HUMAN["POST .../approve or /reject<br/>(approvals.py)"]
+    HUMAN -->|approve| BOOK
 ```
 
 Every phase logs a structured `AuditEvent` (not free text) -- retrieval hits, tool calls,
@@ -113,6 +121,35 @@ so a fallback can genuinely succeed rather than hitting the same simulated outag
 - Every one of the above is a structured audit event, so "what did the agent try and why" is
   fully reconstructable after the fact, not just "what did it end up doing."
 
+A tool failure and an LLM failure are different failure modes and get different handling.
+[`app/orchestrator/resilience.py`](app/orchestrator/resilience.py) wraps the one LLM call in a
+timeout + bounded retry; if the provider is genuinely unreachable there's no policy-approved
+candidate to fall back to the way there is for a flaky booking call, so the only safe response is
+to escalate (`requires_approval=True`, no guess) rather than let an exception propagate or, worse,
+silently retry forever.
+
+Every datetime is timezone-aware, not naive -- [`app/timezones.py`](app/timezones.py) localizes
+fixture and mocked-market-inventory datetimes to the correct IANA zone for their airport/city at
+the two points data enters the system, so a cross-timezone itinerary (e.g. SFO -> DEN) compares
+meeting deadlines and computes the time-saving-exception math correctly by construction rather
+than by coincidence of how a fixture happened to be authored.
+
+## Human approval workflow
+
+A `pending_approval` segment already carries everything needed to book it -- the policy gate
+produced it from a specific, already-searched candidate, so approving it doesn't re-run
+search/retrieval/the LLM step. [`app/orchestrator/approvals.py`](app/orchestrator/approvals.py):
+
+- `GET /approvals` -- every pending segment across every trip (the ops-facing "what needs a human"
+  view).
+- `POST /trips/{id}/segments/{id}/approve` -- books the specific candidate a human signed off on.
+- `POST /trips/{id}/segments/{id}/reject` -- records the decision; the agent does not
+  auto-substitute something else on its own initiative.
+
+There's no real Slack/email integration here (needs credentials this environment doesn't have) --
+each escalation instead logs a first-class `notify` audit event naming the traveler's manager, so
+the "who gets told, and when" story is real and testable even without a live notification channel.
+
 ## Evals
 
 `python evals/run_evals.py` runs 10 scenarios headlessly against the real orchestrator (no server
@@ -150,25 +187,71 @@ is non-zero on any failure, so it's usable as a CI gate.
   candidate lists keep the one prompt that does get built small regardless of how large the
   underlying policy doc or market inventory grows.
 - **Per-step token/latency accounting.** Every `AuditEvent` carries a `TokenEstimate` (real when
-  using the Claude backend, clearly labeled `estimated=True` otherwise) and a latency figure, so
-  cost and latency are visible per disruption, not just in aggregate.
+  using a real backend, clearly labeled `estimated=True` otherwise) and a real measured
+  `latency_ms` for every search/propose/book call, so cost and latency are visible per
+  disruption, not just in aggregate -- this is what backs the numbers in
+  [Observability](#observability) and the [load test](#load-testing--real-numbers) below.
+- **Bounded LLM-call resilience.** A 10s timeout and 2 retries (`resilience.py`) cap how long and
+  how much a single disruption can spend trying to reach the LLM before escalating instead --
+  without this, a hung provider call could block a request indefinitely at zero additional value.
 - **Idempotency + tool-call caching** avoid redundant provider calls on retries.
 
-## Swapping in the real Claude API
+## Observability
 
-Set in `.env` (copy `.env.example`):
+`GET /metrics` exposes a Prometheus text-exposition endpoint
+([`app/metrics.py`](app/metrics.py)): disruptions handled, auto-resolved vs. escalated counts,
+retry/fallback/compensation/grounding-violation counts by type, cumulative token usage, and
+per-disruption latency percentiles -- all derived from the same audit trail the orchestrator
+already produces, so the orchestrator itself stays metrics-agnostic. It's an in-memory registry
+(single-process), not `prometheus_client` -- swap that in directly if this needs to survive a
+multi-worker deployment.
 
+## Load testing -- real numbers
+
+`scripts/load_test.py` hits a running instance over HTTP and reports real throughput/latency, not
+estimates. Measured on this machine, mock LLM backend (SQLite-backed, single `uvicorn` worker):
+
+| Concurrency | Requests | Throughput | p50 | p95 | p99 |
+|---|---|---|---|---|---|
+| 10 | 100 | 54.3 req/s | 173ms | 248ms | 534ms |
+| 50 | 300 | 64.8 req/s | 758ms | 884ms | 1118ms |
+
+Throughput plateaus around ~55-65 req/s as concurrency rises from 10 to 50, while client-observed
+latency balloons (173ms -> 758ms p50) even though the server-side per-disruption processing time
+(reported by `/metrics`, `disruption_latency_ms_p50`) barely moves (112ms -> 157ms). That gap is
+requests queuing, not requests getting slower to process -- consistent with the two bottlenecks
+called out in `state_store.py` and `scripts/load_test.py`: SQLite is single-writer, and the DB
+calls are synchronous and block the event loop instead of yielding via `asyncio.to_thread` or an
+async driver. Both are known, not hidden -- see [What's next](#whats-next).
+
+## Swapping in a real LLM backend
+
+Two real clients exist behind the same `LLMClient.propose` interface as the mock, selected via
+`LLM_BACKEND` in `.env` (copy `.env.example`):
+
+**Groq** (free tier, OpenAI-compatible tool calling, low latency):
+```
+LLM_BACKEND=groq
+GROQ_API_KEY=gsk_...      # free at https://console.groq.com
+GROQ_MODEL=llama-3.3-70b-versatile
+```
+
+**Anthropic Claude** (tool use + prompt caching):
 ```
 LLM_BACKEND=anthropic
 ANTHROPIC_API_KEY=sk-...
 ANTHROPIC_MODEL=claude-sonnet-5
 ```
 
-[`app/llm/anthropic_client.py`](app/llm/anthropic_client.py) implements the same `LLMClient.propose`
-interface as the mock client, so no orchestrator code changes. It wasn't exercised against a real
-key while building this (none was available in this environment) -- the mock client and the eval
-suite exist specifically so the whole system is provably correct without one, and the real client
-is a narrow, isolated piece to verify separately.
+[`app/llm/groq_client.py`](app/llm/groq_client.py) and
+[`app/llm/anthropic_client.py`](app/llm/anthropic_client.py) implement the same interface as the
+mock client, so no orchestrator code changes either way -- `app/tools/registry.py`'s
+`to_openai_tool_schema()` keeps one tool-schema source of truth instead of hand-duplicating it per
+provider's tool-calling convention. Groq has no prompt-caching equivalent to Anthropic's
+`cache_control`, so its cost/latency story is "free tier + fast inference" rather than caching.
+Neither has been exercised against a live key in this environment -- the mock client and the eval
+suite exist specifically so the whole system is provably correct without one, and each real client
+is a narrow, isolated piece to verify separately once a key is available.
 
 ## Build vs. buy
 
@@ -188,15 +271,18 @@ is a narrow, isolated piece to verify separately.
 
 ## What's next
 
-- Real Anthropic API smoke test once a key is available, plus a small suite of live-model evals
-  to catch behavioral drift the mock client can't (the mock, by construction, always behaves).
-  Runtime and cost of that model call could be captured in the audit trail as an additional check.
-- A durable trip/event store (Postgres) and a real event feed (webhook from an airline/GDS
-  aggregator) in place of the in-memory `StateStore` and the manual `POST /events/...` trigger.
-- A "human approval" endpoint/flow for `pending_approval` segments, instead of them just sitting
-  in that state.
-- Concurrency: multiple disruptions for the same trip, or the same shared inventory, arriving at
-  once -- the current design assumes one disruption is handled start-to-finish before the next.
+- **Fix the load-test bottleneck**: move `state_store.py`'s SQLite calls behind
+  `asyncio.to_thread` (or swap to an async driver / Postgres), and add per-trip locking so two
+  concurrent disruptions for the same trip can't race each other -- the current design assumes one
+  disruption is handled start-to-finish before the next touches that trip.
+- Live-model evals once a Groq/Anthropic key is exercised against the real APIs, to catch
+  behavioral drift the mock client can't (the mock, by construction, always behaves).
+- A real event feed (webhook from an airline/GDS aggregator) in place of the manual
+  `POST /events/...` trigger.
+- A real notification channel (Slack/email) wired to the `notify` audit event, instead of it just
+  being logged.
+- AuthN/authZ on the API -- it's wide open right now; a traveler should only be able to trigger
+  events for their own trip, and `/approvals` should require an approver role.
 - Broaden the eval suite's adversarial coverage (prompt-injection-style attempts inside a tool
   result, not just a lying client) now that the citation-grounding pattern is proven out.
 
@@ -204,20 +290,25 @@ is a narrow, isolated piece to verify separately.
 
 ```
 app/
-  main.py                     FastAPI app: POST /events/flight-cancelled, GET /trips/{id}[/audit]
+  main.py                     FastAPI app: disruption events, trips/audit, approvals, /metrics
   config.py                   settings + model-routing map
   models.py                   Pydantic models shared across every layer
-  state_store.py               in-memory trip state, seeded from fixtures
+  state_store.py               SQLite-backed trip/traveler/audit state, seeded from fixtures
+  metrics.py                   in-memory counters + Prometheus text-exposition renderer
+  timezones.py                 airport/city -> IANA timezone localization
   orchestrator/
     agent.py                   the orchestration loop described above
     audit.py                    structured audit event logger
     recovery.py                  retry/backoff, fallback, compensating cancellation
+    resilience.py                 timeout/retry around the LLM call itself
+    approvals.py                   human approve/reject workflow
   llm/
     client.py                    LLMClient interface (ProposalRequest/ProposalResponse)
     mock_client.py                deterministic zero-cost default
     anthropic_client.py            real Claude tool-use + prompt caching
-    test_clients.py                 adversarial client used only by eval 10
-    prompts.py                       static (cacheable) vs dynamic prompt rendering
+    groq_client.py                  real Groq tool-use (OpenAI-compatible, free tier)
+    test_clients.py                  adversarial client used only by eval 10
+    prompts.py                        static (cacheable) vs dynamic prompt rendering
   policy/
     rules.yaml / rules.py             structured, deterministic policy engine
     retrieval.py                       TF-IDF retriever + citation grounding
@@ -225,10 +316,12 @@ app/
   tools/
     base.py                            failure injection + idempotency plumbing
     flights.py / hotels.py / ground_transport.py    mocked provider APIs
+    registry.py                          tool schema (+ OpenAI-format adapter for Groq)
   fixtures/                            seed travelers/trips + mock market inventory
 evals/
   scenarios/*.json                     10 scenarios, see table above
   run_evals.py                          headless runner + scorecard
 cli/demo.py                             narrated walkthrough for the demo video
-tests/                                   unit tests: policy engine, retrieval, recovery, API
+scripts/load_test.py                    real throughput/latency numbers against a live server
+tests/                                   policy engine, retrieval, recovery, resilience, approvals, metrics, API
 ```

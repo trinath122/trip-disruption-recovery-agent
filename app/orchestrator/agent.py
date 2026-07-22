@@ -15,6 +15,7 @@ question ("which of these pre-approved options"), and everything about
 """
 from __future__ import annotations
 
+import time
 from typing import Optional
 
 from app.llm import get_default_client
@@ -26,9 +27,11 @@ from app.models import (
     OrchestrationResult,
     PolicyTier,
     Segment,
+    TravelerProfile,
 )
 from app.orchestrator.audit import AuditLogger
 from app.orchestrator.recovery import book_with_recovery, compensate_cancel
+from app.orchestrator.resilience import propose_with_resilience
 from app.policy.retrieval import PolicyRetriever, build_retrieval_query
 from app.policy.rules import engine as policy_engine
 from app.config import settings
@@ -38,6 +41,14 @@ from app.tools.ground_transport import CarTool
 from app.tools.hotels import HotelTool
 
 _retriever = PolicyRetriever()
+
+
+async def _timed(coro):
+    """Measures wall-clock time of an awaited call so its audit event
+    carries a real latency_ms rather than leaving the field unpopulated."""
+    start = time.perf_counter()
+    result = await coro
+    return result, (time.perf_counter() - start) * 1000.0
 
 
 def _resolve_llm_client(event: DisruptionEvent, override: Optional[LLMClient]) -> LLMClient:
@@ -93,11 +104,11 @@ async def _resolve_flight(
     *, tools: FlightTool, audit: AuditLogger, tier: PolicyTier, event: DisruptionEvent,
     itinerary: Itinerary, cancelled_segment: Segment, llm_client: LLMClient,
 ) -> tuple[Segment, Optional[FlightCandidate]]:
-    candidates = await tools.search(cancelled_segment.origin, cancelled_segment.destination)
+    candidates, search_latency_ms = await _timed(tools.search(cancelled_segment.origin, cancelled_segment.destination))
     audit.log(
         "search", "tool_result",
         f"Found {len(candidates)} replacement flight candidate(s) for {cancelled_segment.origin}->{cancelled_segment.destination}.",
-        data={"option_ids": [c.option_id for c in candidates]},
+        data={"option_ids": [c.option_id for c in candidates]}, latency_ms=search_latency_ms,
     )
 
     evaluation = policy_engine.evaluate_flight_candidates(candidates, tier, itinerary.meeting_time, itinerary.meeting_city)
@@ -134,11 +145,11 @@ async def _resolve_flight(
         policy_chunks=chunks, meeting_time=itinerary.meeting_time, meeting_city=itinerary.meeting_city,
         notes=f"Flight cancelled: {event.reason}",
     )
-    response = await llm_client.propose(request)
+    response, propose_latency_ms = await _timed(propose_with_resilience(llm_client, request, audit, "propose"))
     audit.log(
         "propose", "llm_call", f"Proposed flight option: {response.selected_option_id}. {response.rationale}",
         data={"selected_option_id": response.selected_option_id, "citations": response.citations, "model": response.model},
-        tokens=response.tokens,
+        tokens=response.tokens, latency_ms=propose_latency_ms,
     )
 
     if response.selected_option_id is None:
@@ -214,9 +225,9 @@ async def _resolve_hotel(
             reason="disruption invalidated the original hotel dates",
         )
 
-    candidates = await hotel_tools.search(city)
+    candidates, search_latency_ms = await _timed(hotel_tools.search(city))
     audit.log("search", "tool_result", f"Found {len(candidates)} hotel candidate(s) in {city}.",
-              data={"option_ids": [c.option_id for c in candidates]})
+              data={"option_ids": [c.option_id for c in candidates]}, latency_ms=search_latency_ms)
 
     evaluation = policy_engine.evaluate_hotel_candidates(candidates, tier)
     audit.log(
@@ -246,10 +257,10 @@ async def _resolve_hotel(
         step="propose_plan", segment_type="hotel", tier=tier, biddable=biddable, reference_only=reference_only,
         policy_chunks=chunks, notes=f"Hotel rebooking required in {city} due to: {event.reason}",
     )
-    response = await llm_client.propose(request)
+    response, propose_latency_ms = await _timed(propose_with_resilience(llm_client, request, audit, "propose"))
     audit.log("propose", "llm_call", f"Proposed hotel option: {response.selected_option_id}. {response.rationale}",
               data={"selected_option_id": response.selected_option_id, "citations": response.citations, "model": response.model},
-              tokens=response.tokens)
+              tokens=response.tokens, latency_ms=propose_latency_ms)
 
     if response.selected_option_id is None:
         return Segment(id=seg_id, type="hotel", status="needs_manual_follow_up", vendor="unresolved", cost=0,
@@ -311,9 +322,9 @@ async def _resolve_car(
                         cost=0, city=city, depends_on=hotel_segment.id,
                         note=f"Blocked on hotel segment {hotel_segment.id}, which needs manual follow-up.")
 
-    candidates = await car_tools.search(city)
+    candidates, search_latency_ms = await _timed(car_tools.search(city))
     audit.log("search", "tool_result", f"Found {len(candidates)} car candidate(s) in {city}.",
-              data={"option_ids": [c.option_id for c in candidates]})
+              data={"option_ids": [c.option_id for c in candidates]}, latency_ms=search_latency_ms)
 
     evaluation = policy_engine.evaluate_car_candidates(candidates, tier)
     audit.log(
@@ -339,10 +350,10 @@ async def _resolve_car(
         step="propose_plan", segment_type="car", tier=tier, biddable=biddable, reference_only=reference_only,
         policy_chunks=chunks, notes=f"Car rebooking required in {city}, pickup tied to hotel {hotel_segment.id}.",
     )
-    response = await llm_client.propose(request)
+    response, propose_latency_ms = await _timed(propose_with_resilience(llm_client, request, audit, "propose"))
     audit.log("propose", "llm_call", f"Proposed car option: {response.selected_option_id}. {response.rationale}",
               data={"selected_option_id": response.selected_option_id, "citations": response.citations, "model": response.model},
-              tokens=response.tokens)
+              tokens=response.tokens, latency_ms=propose_latency_ms)
 
     if response.selected_option_id is None:
         return Segment(id=existing_segment.id, type="car", status="needs_manual_follow_up", vendor="unresolved",
@@ -385,8 +396,9 @@ async def _resolve_car(
 
 
 async def handle_disruption(
-    event: DisruptionEvent, itinerary: Itinerary, tier: PolicyTier, *, llm_client: Optional[LLMClient] = None
+    event: DisruptionEvent, itinerary: Itinerary, traveler: TravelerProfile, *, llm_client: Optional[LLMClient] = None
 ) -> OrchestrationResult:
+    tier = traveler.policy_tier
     audit = AuditLogger(itinerary.trip_id)
     resolved_llm_client = _resolve_llm_client(event, llm_client)
     ctx = ToolContext(itinerary.trip_id, inject_failures=event.inject_failures)
@@ -454,6 +466,18 @@ async def handle_disruption(
         f"{'Escalation required.' if escalated else 'Fully auto-resolved within policy.'}"
     )
     audit.log("finalize", "decision", summary, data={"manual_follow_up_segment_ids": manual_follow_up})
+
+    pending_approval_ids = [s.id for s in final_segments if s.status == "pending_approval"]
+    if pending_approval_ids:
+        # No real Slack/email integration in this slice (needs credentials this
+        # environment doesn't have) -- logged as a first-class audit event so the
+        # "who gets told, and when" story is real and testable even without one.
+        audit.log(
+            "finalize", "notify",
+            f"Would notify {traveler.manager_email} that {len(pending_approval_ids)} segment(s) need approval: "
+            f"{pending_approval_ids}.",
+            data={"manager_email": traveler.manager_email, "segment_ids": pending_approval_ids},
+        )
 
     return OrchestrationResult(
         trip_id=itinerary.trip_id, event_id=event.event_id, itinerary=updated_itinerary, escalated=escalated,
